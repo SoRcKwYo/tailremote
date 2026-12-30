@@ -14,12 +14,21 @@ export function installGamepad({ onMove, onButtonDown, onButtonUp, onScroll } = 
   let frame = 0;
   let previousTime = 0;
   const deadzone = 0.15;
+  const mappedButtons = [[0, 0], [1, 1], [2, 2], [8, 3], [9, 4], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+  function releaseButtons() {
+    for (const [index, button] of mappedButtons) {
+      if (!previous[index]) continue;
+      if (typeof button === 'number') onButtonUp?.(button);
+      previous[index] = false;
+    }
+  }
   const poll = (now) => {
     frame = requestAnimationFrame(poll);
     const pads = navigator.getGamepads?.() || [];
     const pad = [...pads].find((item) => item?.connected);
     if (!pad) {
       previousTime = 0;
+      releaseButtons();
       return;
     }
     const elapsed = previousTime ? Math.min(50, now - previousTime) : 16;
@@ -39,7 +48,7 @@ export function installGamepad({ onMove, onButtonDown, onButtonUp, onScroll } = 
       onScroll(scrollX * 0.5 * scale, scrollY * 0.5 * scale);
     }
     // Standard mapping: A/left, B/right, X/middle, back/forward, D-pad.
-    for (const [index, button] of [[0, 0], [1, 1], [2, 2], [8, 3], [9, 4]]) {
+    for (const [index, button] of mappedButtons.slice(0, 5)) {
       const down = pressed(index);
       if (down && !previous[index]) onButtonDown?.(button);
       if (!down && previous[index]) onButtonUp?.(button);
@@ -53,7 +62,14 @@ export function installGamepad({ onMove, onButtonDown, onButtonUp, onScroll } = 
     }
   };
   frame = requestAnimationFrame(poll);
-  return { stop: () => cancelAnimationFrame(frame) };
+  window.addEventListener('gamepaddisconnected', releaseButtons, { passive: true });
+  return {
+    stop() {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('gamepaddisconnected', releaseButtons);
+      releaseButtons();
+    },
+  };
 }
 
 const buttonBits = [1, 4, 2, 8, 16];
@@ -408,7 +424,6 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (direct) transmit(event);
     else send(event);
     renderCursor();
-    onCursorMove?.(state.pos.x, state.pos.y);
   }
 
   function reconcileButtons(event) {
@@ -421,6 +436,12 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     }
   }
 
+  function moveCursorTo(pos) {
+    if (!pos) return;
+    const changed = pos.x !== state.pos.x || pos.y !== state.pos.y;
+    state.pos = pos;
+    if (changed) onCursorMove?.(state.pos.x, state.pos.y);
+  }
   stage.addEventListener('mousedown', (event) => {
     reconcileButtons(event);
     if (event.button === 3 || event.button === 4) event.preventDefault();
@@ -428,7 +449,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (!p || !buttonBits[event.button]) return;
     event.preventDefault();
     stage.focus({ preventScroll: true });
-    state.pos = p;
+    moveCursorTo(p);
     pointer('down', event.button, modifiers(event), event.detail);
   });
   window.addEventListener('mousemove', (event) => {
@@ -437,7 +458,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (!state.buttons && !stage.contains(event.target)) return;
     const p = pointAt(event.clientX, event.clientY, Boolean(state.buttons));
     if (!p) return;
-    state.pos = p;
+    moveCursorTo(p);
     pointer('move', 0, modifiers(event));
   });
   document.addEventListener('mouseleave', () => clearHudAvoidance());
@@ -450,7 +471,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       return;
     }
     event.preventDefault();
-    state.pos = pointAt(event.clientX, event.clientY, true) || state.pos;
+    moveCursorTo(pointAt(event.clientX, event.clientY, true) || state.pos);
     pointer('up', event.button, modifiers(event), event.detail);
   });
   stage.addEventListener('auxclick', (event) => {
@@ -746,7 +767,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     sendSas,
     setCursorPosition(x, y) {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-      state.pos = { x: clamp(x), y: clamp(y) };
+      moveCursorTo({ x: clamp(x), y: clamp(y) });
       moveMouse(0, 0);
       pointer('move', 0, modifiers());
     },

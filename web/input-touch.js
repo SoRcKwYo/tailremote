@@ -193,10 +193,15 @@ export function installTouchInput({
     const right = Math.min(1, (viewport.right - frame.left) / frame.width);
     const top = Math.max(0, (viewport.top - frame.top) / frame.height);
     const bottom = Math.min(1, (viewport.bottom - frame.top) / frame.height);
+    const previousX = state.pos.x;
+    const previousY = state.pos.y;
     state.pos = {
       x: Math.max(left, Math.min(right, state.pos.x)),
       y: Math.max(top, Math.min(bottom, state.pos.y)),
     };
+    if (state.pos.x !== previousX || state.pos.y !== previousY) {
+      onCursorMove?.(state.pos.x, state.pos.y);
+    }
     renderCursor();
   }
 
@@ -224,10 +229,15 @@ export function installTouchInput({
       mouseLastTs = now;
       mouseVelEma = 0;
     }
+    const previousX = state.pos.x;
+    const previousY = state.pos.y;
     state.pos = {
       x: clamp(state.pos.x + (dx * g) / frame.width),
       y: clamp(state.pos.y + (dy * g) / frame.height),
     };
+    if (state.pos.x !== previousX || state.pos.y !== previousY) {
+      onCursorMove?.(state.pos.x, state.pos.y);
+    }
     if (zoom.isZoomed && (dx || dy)) {
       const sx = frame.left + frame.width * state.pos.x;
       const sy = frame.top + frame.height * state.pos.y;
@@ -303,6 +313,7 @@ export function installTouchInput({
   function emitPendingTap(tap, direct = false) {
     if (!tap || !tap.target) return;
     state.pos = tap.target;
+    onCursorMove?.(state.pos.x, state.pos.y);
     pulseCursorClick();
     pointer('move', 0, tap.mods, 0, direct);
     pointer('down', 0, tap.mods, 0, direct);
@@ -477,6 +488,7 @@ export function installTouchInput({
       ) {
         state.pos.x = clamp((gesture.last.x - afterFrame.left) / afterFrame.width);
         state.pos.y = clamp((gesture.last.y - afterFrame.top) / afterFrame.height);
+        onCursorMove?.(state.pos.x, state.pos.y);
         pointer('move', 0, modifiers());
       }
     }
@@ -564,12 +576,16 @@ export function installTouchInput({
         gesture.span = span(touches);
         gesture.startSpan = gesture.span;
         gesture.target = direct ? pointAt(p.x, p.y) : state.pos;
-        if (gesture.target) state.pos = gesture.target;
+        if (gesture.target) {
+          state.pos = gesture.target;
+          onCursorMove?.(state.pos.x, state.pos.y);
+        }
       } else if (direct) {
         const target = pointAt(p.x, p.y);
         gesture.target = target;
         if (target) {
           state.pos = target;
+          onCursorMove?.(state.pos.x, state.pos.y);
           holdTimer = setTimeout(() => {
             if (!gesture || !gesture.direct || gesture.moved || state.buttons) return;
             gesture.drag = true;
@@ -668,7 +684,10 @@ export function installTouchInput({
         } else {
           if (g.direct) {
             const next = pointAt(p.x, p.y, true);
-            if (next) state.pos = next;
+            if (next) {
+              state.pos = next;
+              onCursorMove?.(state.pos.x, state.pos.y);
+            }
           } else {
             moveMouse(dx, dy);
           }
@@ -706,6 +725,7 @@ export function installTouchInput({
             if (gesture.target) {
               const mods = modifiers();
               state.pos = gesture.target;
+              onCursorMove?.(state.pos.x, state.pos.y);
               pulseCursorClick();
               pointer('move', 0, mods);
               pointer('down', 0, mods);
@@ -780,12 +800,6 @@ export function installTouchInput({
     onProxyBlur,
     isCapturingPaste,
   });
-
-  const baseRenderCursor = renderCursor;
-  renderCursor = function () {
-    baseRenderCursor();
-    onCursorMove?.(state.pos.x, state.pos.y);
-  };
 
   return {
     renderCursor,

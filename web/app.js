@@ -424,6 +424,7 @@ function startViewer() {
 
   async function selectDisplay(next, push, generation = beginSelection(), matchViewer = true) {
     if (!isSelectionCurrent(generation)) return;
+    flushCursorPosition();
     if (next.isVirtual && matchViewer && !phoneViewer) {
       const isWin = host.platform === 'windows';
       const target = viewerMatchTarget(host.platform, { virtual: true });
@@ -458,6 +459,7 @@ function startViewer() {
     prefs.codec = debugCodec;
     if (!['auto', '30', '60', '90', '120'].includes(String(prefs.fpsMode))) prefs.fpsMode = 'auto';
     prefs.fps = streamMode(prefs).fps;
+    input?.setCursorPosition?.(prefs.cursor?.x ?? 0.5, prefs.cursor?.y ?? 0.5);
     const hostCodecs = Array.isArray(host.codecs) ? host.codecs : [];
     if (prefs.codec !== 'auto' && !hostCodecs.includes(prefs.codec)) prefs.codec = 'auto';
     save();
