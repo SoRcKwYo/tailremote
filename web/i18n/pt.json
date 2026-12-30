@@ -155,5 +155,6 @@
   "update.reconnectingTitle": "Atualizando host para v{version}…",
   "update.reconnectingSub": "Reconectando automaticamente assim que o host reiniciar.",
   "update.completedToast": "Host atualizado para v{version}",
-  "update.failed": "Falha ao atualizar o host."
+  "update.failed": "Falha ao atualizar o host.",
+  "panel.fps": "Taxa de quadros"
 }

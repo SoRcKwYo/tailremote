@@ -155,5 +155,6 @@
   "update.reconnectingTitle": "호스트를 v{version}(으)로 업데이트 중…",
   "update.reconnectingSub": "호스트가 재시작되면 자동으로 다시 연결됩니다.",
   "update.completedToast": "호스트가 v{version}(으)로 업데이트되었습니다",
-  "update.failed": "호스트 업데이트에 실패했습니다."
+  "update.failed": "호스트 업데이트에 실패했습니다.",
+  "panel.fps": "프레임 레이트"
 }

@@ -155,5 +155,8 @@
   "update.reconnectingTitle": "正在將主機更新至 v{version}…",
   "update.reconnectingSub": "主機重新啟動完成後將自動重新連線。",
   "update.completedToast": "主機已更新至 v{version}",
-  "update.failed": "主機更新失敗。"
+  "update.failed": "主機更新失敗。",
+  "panel.fps": "影格率",
+  "panel.cursor": "游標位置",
+  "panel.cursorHint": "拖動箭頭以調整遠端游標位置。"
 }

@@ -155,5 +155,6 @@
   "update.reconnectingTitle": "ホストを v{version} に更新中…",
   "update.reconnectingSub": "ホストの再起動後、自動的に再接続します。",
   "update.completedToast": "ホストを v{version} に更新しました",
-  "update.failed": "ホストの更新に失敗しました。"
+  "update.failed": "ホストの更新に失敗しました。",
+  "panel.fps": "フレームレート"
 }

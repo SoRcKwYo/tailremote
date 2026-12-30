@@ -46,6 +46,7 @@ export function installPanels({
   getCurrent,
   save,
   streamMode,
+  setFpsMode,
   selectDisplay,
   beginSelection,
   getSelectionGeneration,
@@ -499,6 +500,7 @@ export function installPanels({
       getCurrent,
       save,
       setDataSaver,
+      setFpsMode,
       refreshHud,
       subscribeRtcStats,
       getLatestRtcStats,
@@ -508,7 +510,7 @@ export function installPanels({
     disposeStream = streamPanel.dispose;
   };
 
-  return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver };
+  return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver, setFpsMode };
 }
 
 export function initConnectionAuth({ showConnection, getHost, load }) {

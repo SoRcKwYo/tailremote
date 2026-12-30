@@ -4,7 +4,7 @@ import { resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget } from './disp
 import { installDisplaySwitcher } from './display-switcher.js';
 import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
-import { installInput } from './input.js';
+import { installInput, installGamepad } from './input.js';
 import { installTransfer } from './transfer.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
@@ -46,6 +46,8 @@ const DEFAULTS = {
   touch: 'mouse',
   view: 'fit',
   hud: false,
+  fpsMode: 'auto',
+  cursor: null,
 };
 
 startViewer();
@@ -101,8 +103,11 @@ function startViewer() {
   }
   function streamMode(p = prefs) {
     const dataSaver = Boolean(p?.dataSaver);
+    const fpsMode = p?.fpsMode === 'auto' ? 'auto' : String(p?.fpsMode || 'auto');
     return {
-      fps: dataSaver ? 30 : Math.min(hostRefreshTier(), viewerHz),
+      fps: fpsMode === 'auto'
+        ? dataSaver ? 30 : Math.min(hostRefreshTier(), viewerHz)
+        : Number(fpsMode),
       maxBitrateMbps: dataSaver ? 3 : null,
     };
   }
@@ -134,6 +139,60 @@ function startViewer() {
     if (!display || !prefs) return;
     writeStorage('localStorage', prefKey(), JSON.stringify(Object.fromEntries(Object.entries(prefs).filter(([key]) => key !== 'codec'))));
   }
+  function dragCursor(start, event, done) {
+    if (!input || !display) return;
+    if (start) {
+      dragCursor.anchor = { x: event.clientX, y: event.clientY, pos: { ...input.getCursorPosition?.() } };
+      return;
+    }
+    const anchor = dragCursor.anchor;
+    if (!anchor) return;
+    const { frame } = zoom;
+    if (!frame) return;
+    const dx = (event.clientX - anchor.x) / Math.max(1, frame.width);
+    const dy = (event.clientY - anchor.y) / Math.max(1, frame.height);
+    input.setCursorPosition(anchor.pos.x + dx, anchor.pos.y + dy);
+    if (done) dragCursor.anchor = null;
+  }
+  let pendingCursor = null;
+  let cursorSaveTimer = 0;
+  function flushCursorPosition() {
+    if (cursorSaveTimer) {
+      clearTimeout(cursorSaveTimer);
+      cursorSaveTimer = 0;
+    }
+    if (!pendingCursor || !prefs) return;
+    prefs.cursor = pendingCursor;
+    pendingCursor = null;
+    save();
+  }
+  function saveCursorPosition(x, y) {
+    if (!display || !prefs || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    pendingCursor = {
+      x: Math.max(0, Math.min(1, x)),
+      y: Math.max(0, Math.min(1, y)),
+    };
+    if (cursorSaveTimer) return;
+    cursorSaveTimer = setTimeout(flushCursorPosition, 800);
+  }
+  function setFpsMode(value) {
+    if (!prefs || !['auto', '30', '60', '90', '120'].includes(String(value))) return;
+    prefs.fpsMode = String(value);
+    const mode = streamMode(prefs);
+    prefs.fps = mode.fps;
+    save();
+    refreshBadges();
+    if (getCurrent()?.id) {
+      api('/api/sessions/' + encodeURIComponent(getCurrent().id) + '/stream', 'POST', {
+        fps: mode.fps,
+        updateBitrate: true,
+        maxBitrateMbps: mode.maxBitrateMbps,
+      }).then(() => {
+        if (getCurrent()) getCurrent().fps = mode.fps;
+      }).catch(() => {});
+    }
+  }
+  window.addEventListener('pagehide', flushCursorPosition, { passive: true });
   const setLabel = (id, text) => {
     const el = $(id);
     const label = el.querySelector('.btnLabel');
@@ -397,6 +456,7 @@ function startViewer() {
       prefs.dataSaver = Boolean(prefs.dataSaver);
     }
     prefs.codec = debugCodec;
+    if (!['auto', '30', '60', '90', '120'].includes(String(prefs.fpsMode))) prefs.fpsMode = 'auto';
     prefs.fps = streamMode(prefs).fps;
     const hostCodecs = Array.isArray(host.codecs) ? host.codecs : [];
     if (prefs.codec !== 'auto' && !hostCodecs.includes(prefs.codec)) prefs.codec = 'auto';
@@ -607,6 +667,15 @@ function startViewer() {
     cancelPending: () => getCurrent()?.sendInput.cancelPending?.(),
     onBeforePaste: transfer.syncClipboardBeforePaste,
     onRemoteClipboardAction: transfer.noteRemoteClipboardAction,
+    initialCursor: prefs?.cursor,
+    onCursorMove: saveCursorPosition,
+    onCursorDrag: dragCursor,
+  });
+  installGamepad({
+    onMove: (dx, dy) => input?.dragMouse(dx, dy),
+    onButtonDown: (button) => input?.mouseButtonDown(button),
+    onButtonUp: (button) => input?.mouseButtonUp(button),
+    onScroll: (dx, dy) => input?.scroll(dx, dy),
   });
   panels = installPanels({
     panel,
@@ -627,6 +696,7 @@ function startViewer() {
     getCurrent,
     save,
     streamMode,
+    setFpsMode,
     selectDisplay,
     beginSelection,
     getSelectionGeneration,

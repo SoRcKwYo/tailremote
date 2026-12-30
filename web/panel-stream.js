@@ -55,6 +55,7 @@ export function renderStreamPanel({
   getCurrent,
   save,
   setDataSaver,
+  setFpsMode,
   refreshHud,
   subscribeRtcStats,
   getLatestRtcStats,
@@ -77,6 +78,19 @@ export function renderStreamPanel({
     if (modeButtons[1]) modeButtons[1].setAttribute('aria-pressed', String(Boolean(isSaver)));
   };
   content.append(el('p', t('panel.streamModeDesc'), 'sub'));
+  segmentedField(
+    content,
+    t('panel.fps'),
+    [
+      ['auto', t('panel.auto')],
+      ['30', '30 FPS'],
+      ['60', '60 FPS'],
+      ['90', '90 FPS'],
+      ['120', '120 FPS'],
+    ],
+    prefs.fpsMode || 'auto',
+    (value) => setFpsMode(value),
+  );
   segmentedField(
     content,
     t('panel.statsHud'),

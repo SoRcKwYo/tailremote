@@ -155,5 +155,6 @@
   "update.reconnectingTitle": "Host wird auf v{version} aktualisiert…",
   "update.reconnectingSub": "Verbindung wird nach dem Neustart automatisch wiederhergestellt.",
   "update.completedToast": "Host auf v{version} aktualisiert",
-  "update.failed": "Host-Update fehlgeschlagen."
+  "update.failed": "Host-Update fehlgeschlagen.",
+  "panel.fps": "Bildrate"
 }

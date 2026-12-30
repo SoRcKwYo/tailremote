@@ -6,10 +6,60 @@ import { extractClipboardData } from './transfer-clipboard.js';
 export { inputSender } from './input-sender.js';
 export { canSwapCtrlCmd };
 
+// Controller input uses the browser Gamepad API and the existing remote
+// pointer protocol. This works in desktop and mobile browsers; touchpad
+// motion depends on browser support and is not required for gamepads.
+export function installGamepad({ onMove, onButtonDown, onButtonUp, onScroll } = {}) {
+  const previous = [];
+  let frame = 0;
+  let previousTime = 0;
+  const deadzone = 0.15;
+  const poll = (now) => {
+    frame = requestAnimationFrame(poll);
+    const pads = navigator.getGamepads?.() || [];
+    const pad = [...pads].find((item) => item?.connected);
+    if (!pad) {
+      previousTime = 0;
+      return;
+    }
+    const elapsed = previousTime ? Math.min(50, now - previousTime) : 16;
+    previousTime = now;
+    const axes = pad.axes || [];
+    const buttons = pad.buttons || [];
+    const axis = (index) => Math.abs(axes[index] || 0) > deadzone ? axes[index] : 0;
+    const pressed = (index) => Boolean(buttons[index]?.pressed || (buttons[index]?.value || 0) > 0.5);
+    const x = axis(0), y = axis(1);
+    if ((x || y) && onMove) {
+      const scale = elapsed / 16;
+      onMove(x * 5 * scale, y * 5 * scale);
+    }
+    const scrollX = axis(2), scrollY = axis(3);
+    if ((scrollX || scrollY) && onScroll) {
+      const scale = elapsed / 16;
+      onScroll(scrollX * 0.5 * scale, scrollY * 0.5 * scale);
+    }
+    // Standard mapping: A/left, B/right, X/middle, back/forward, D-pad.
+    for (const [index, button] of [[0, 0], [1, 1], [2, 2], [8, 3], [9, 4]]) {
+      const down = pressed(index);
+      if (down && !previous[index]) onButtonDown?.(button);
+      if (!down && previous[index]) onButtonUp?.(button);
+      previous[index] = down;
+    }
+    const directions = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]];
+    for (const [index, dx, dy] of directions) {
+      const down = pressed(index);
+      if (down && !previous[index]) onMove?.(dx * 12, dy * 12);
+      previous[index] = down;
+    }
+  };
+  frame = requestAnimationFrame(poll);
+  return { stop: () => cancelAnimationFrame(frame) };
+}
+
 const buttonBits = [1, 4, 2, 8, 16];
 const clamp = (n) => Math.max(0, Math.min(1, n));
 
-export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, onBeforePaste, onRemoteClipboardAction, pasteTimeoutMs = 10000 }) {
+export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, onBeforePaste, onRemoteClipboardAction, initialCursor, onCursorMove, onCursorDrag, pasteTimeoutMs = 10000 }) {
   const rawTransmit = send;
   let wireButtons = 0;
   let flushPendingTapRef = null;
@@ -181,7 +231,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     entry.resolve(undefined);
   }
   const state = {
-    pos: { x: 0.5, y: 0.5 },
+    pos: initialCursor ? { ...initialCursor } : { x: 0.5, y: 0.5 },
     buttons: 0,
     latched: new Set(),
   };
@@ -358,6 +408,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (direct) transmit(event);
     else send(event);
     renderCursor();
+    onCursorMove?.(state.pos.x, state.pos.y);
   }
 
   function reconcileButtons(event) {
@@ -631,6 +682,8 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     onRemoteClipboardAction,
     onHardwareKey: hardwareKey,
     onProxyBlur: () => releaseAll(),
+    onCursorMove,
+    onCursorDrag,
     isCapturingPaste: () => capturingPaste,
   });
   flushPendingTapRef = flushPendingTap;
@@ -691,6 +744,15 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
   return {
     releaseAll,
     sendSas,
+    setCursorPosition(x, y) {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      state.pos = { x: clamp(x), y: clamp(y) };
+      moveMouse(0, 0);
+      pointer('move', 0, modifiers());
+    },
+    getCursorPosition() {
+      return { ...state.pos };
+    },
     openSoftKeyboard,
     closeSoftKeyboard,
     isSoftKeyboardOpen,

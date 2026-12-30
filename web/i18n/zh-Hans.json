@@ -155,5 +155,8 @@
   "update.reconnectingTitle": "正在将主机更新至 v{version}…",
   "update.reconnectingSub": "主机重启完成后将自动重连。",
   "update.completedToast": "主机已更新至 v{version}",
-  "update.failed": "主机更新失败。"
+  "update.failed": "主机更新失败。",
+  "panel.fps": "帧率",
+  "panel.cursor": "光标位置",
+  "panel.cursorHint": "拖动箭头以调整远端光标位置。"
 }

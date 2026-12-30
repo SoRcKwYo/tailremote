@@ -1,4 +1,4 @@
-export const I18N_VERSION = '6f046e375764';
+export const I18N_VERSION = 'e6ba5d46bf4b';
 
 export const SUPPORTED_LOCALES = [
   'en',
@@ -110,6 +110,7 @@ const EN_DICT = {
   "panel.streamMode": "Mode",
   "panel.auto": "Maxxing",
   "panel.dataSaver": "Data Saver",
+  "panel.fps": "Frame rate",
   "panel.streamModeDesc": "Sharp image with best smoothness when possible. Data Saver uses less bandwidth.",
   "panel.statsHud": "Stats HUD",
   "panel.off": "Off",

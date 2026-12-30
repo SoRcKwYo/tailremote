@@ -155,5 +155,6 @@
   "update.reconnectingTitle": "Mise à jour de l’hôte vers v{version}…",
   "update.reconnectingSub": "Reconnexion automatique dès le redémarrage de l’hôte.",
   "update.completedToast": "Hôte mis à jour vers v{version}",
-  "update.failed": "Échec de la mise à jour de l’hôte."
+  "update.failed": "Échec de la mise à jour de l’hôte.",
+  "panel.fps": "Fréquence d’images"
 }

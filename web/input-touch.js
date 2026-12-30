@@ -34,6 +34,8 @@ export function installTouchInput({
   onRemoteClipboardAction,
   onHardwareKey,
   onProxyBlur,
+  onCursorMove,
+  onCursorDrag,
   isCapturingPaste,
 }) {
   const { latched } = state;
@@ -90,14 +92,38 @@ export function installTouchInput({
     }
   }
   if (touchCursor && !touchViewer) touchCursor.hidden = true;
+  if (touchCursor) {
+    touchCursor.addEventListener('pointerdown', (event) => {
+      if (!onCursorDrag || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCursorDrag(true, event);
+      touchCursor.setPointerCapture?.(event.pointerId);
+    });
+    touchCursor.addEventListener('pointermove', (event) => {
+      if (!onCursorDrag || !touchCursor.hasPointerCapture?.(event.pointerId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCursorDrag(false, event);
+    });
+    const endDrag = (event) => {
+      if (!onCursorDrag || !touchCursor.hasPointerCapture?.(event.pointerId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCursorDrag(false, event, true);
+      touchCursor.releasePointerCapture?.(event.pointerId);
+    };
+    touchCursor.addEventListener('pointerup', endDrag);
+    touchCursor.addEventListener('pointercancel', endDrag);
+  }
   if (touchViewer) {
     window.addEventListener('pointermove', onHardwarePointer, { passive: true });
     window.addEventListener('pointerdown', onHardwarePointer, { passive: true });
   }
   function renderCursor() {
-    if (!touchViewer || !touchCursor) return;
+    if ((!touchViewer && !onCursorDrag) || !touchCursor) return;
     const { frame, viewport } = zoom;
-    const visible = Boolean(!hardwarePointer && mode() !== 'direct' && frame && viewport);
+    const visible = Boolean(frame && viewport && (touchViewer ? !hardwarePointer && mode() !== 'direct' : onCursorDrag));
     touchCursor.hidden = !visible;
     if (!visible) {
       if (mouseDock?.classList.contains('cursor-under')) mouseDock.classList.remove('cursor-under');
@@ -754,6 +780,12 @@ export function installTouchInput({
     onProxyBlur,
     isCapturingPaste,
   });
+
+  const baseRenderCursor = renderCursor;
+  renderCursor = function () {
+    baseRenderCursor();
+    onCursorMove?.(state.pos.x, state.pos.y);
+  };
 
   return {
     renderCursor,
